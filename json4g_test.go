@@ -632,6 +632,50 @@ func TestDelNode(t *testing.T) {
 }
 
 // ========== 原生数组SetValue测试 ==========
+func TestSetValue_NodeArrays(t *testing.T) {
+	first := NowJsonNode("first", map[string]interface{}{"text": "123"})
+	second := NowJsonNode("second", map[string]interface{}{"text": "456"})
+	for _, tc := range []struct {
+		name  string
+		input interface{}
+		want  string
+	}{
+		{"values", []JsonNode{*first, *second}, `"words":[{"text":"123"},{"text":"456"}]`},
+		{"pointers", []*JsonNode{first, nil, second}, `"words":[{"text":"123"},null,{"text":"456"}]`},
+		{"empty", []JsonNode{}, `"words":[]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dst := &JsonNode{Name: "words"}
+			if err := dst.SetValue(tc.input); err != nil {
+				t.Fatal(err)
+			}
+			if got := dst.ToString(); got != tc.want {
+				t.Fatalf("got %s, want %s", got, tc.want)
+			}
+		})
+	}
+	if first.Name != "first" || second.Name != "second" {
+		t.Fatal("source names changed")
+	}
+}
+
+func TestSetValue_ExistingNode(t *testing.T) {
+	root, err := LoadByString(`{"words":[{"text":"123"}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := &JsonNode{Name: "newword"}
+	if err := dst.SetValue(root.GetNodeByName("words")); err != nil {
+		t.Fatal(err)
+	}
+	if got := dst.ToString(); got != `"newword":[{"text":"123"}]` {
+		t.Errorf("unexpected copy: %s", got)
+	}
+	if got := root.ToString(); got != `{"words":[{"text":"123"}]}` {
+		t.Errorf("source changed: %s", got)
+	}
+}
+
 func TestSetValue_NativeArrays(t *testing.T) {
 	t.Run("[]int to NUMBERARRAY", func(t *testing.T) {
 		node := new(JsonNode)
