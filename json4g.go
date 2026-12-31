@@ -132,6 +132,16 @@ func (n *JsonNode) ToJsonNode() *JsonNode {
 	return n
 }
 
+// copyWithName 浅复制节点，数组元素不携带原字段名。
+func (n *JsonNode) copyWithName(name string) *JsonNode {
+	if n == nil {
+		return &JsonNode{Name: name, NType: NULL}
+	}
+	node := *n
+	node.Name = name
+	return &node
+}
+
 // SetValue 设置节点值，自动识别类型
 func (n *JsonNode) SetValue(value interface{}) (err error) {
 	defer func() {
@@ -140,6 +150,23 @@ func (n *JsonNode) SetValue(value interface{}) (err error) {
 		}
 	}()
 	switch v := value.(type) {
+	case JsonNode:
+		v.Name = n.Name
+		*n = v
+	case *JsonNode:
+		*n = *v.copyWithName(n.Name)
+	case []JsonNode:
+		nodes := make([]Inode, len(v))
+		for i := range v {
+			nodes[i] = v[i].copyWithName("")
+		}
+		n.ArraysStruct, n.NType = nodes, STRUCTARRAY
+	case []*JsonNode:
+		nodes := make([]Inode, len(v))
+		for i, node := range v {
+			nodes[i] = node.copyWithName("")
+		}
+		n.ArraysStruct, n.NType = nodes, STRUCTARRAY
 	case []byte:
 		n.ValueString = string(v)
 		n.NType = STRING
